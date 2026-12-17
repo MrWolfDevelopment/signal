@@ -530,6 +530,11 @@ body{font-size:var(--fs-md);line-height:1.45;background:#f3f5f9}
             <div id="arcList" style="overflow-x:auto;margin-top:8px"></div>
           </div>
           <div class="box">
+            <div class="page-h"><h2>Expired alarms (no clearance)</h2><button class="btn-s" id="expReload">Refresh</button></div>
+            <p class="note">An alarm with no new email for 10 days is closed automatically as “Expired – no clearance” and moved to Clearance History. If the alarm is sent again, it shows as a new card. Restore puts it back on the dashboard for 10 more days.</p>
+            <div id="expList" style="overflow-x:auto;margin-top:8px"></div>
+          </div>
+          <div class="box">
             <div class="page-h"><h2>Home-screen page address</h2></div>
             <p class="note">Address of the Signal home page (the signal-home folder, hosted outside Google). Once saved, new personal links open through it: it works in browsers signed in to several Google accounts and carries the Signal icon.</p>
             <div class="form"><input id="homeUrl" placeholder="https://your-signal.netlify.app/"><button class="btn-s dark" id="homeSave">Save</button></div>
@@ -820,13 +825,19 @@ var BOOT = (function () {
     S.items = S.items.filter(function (x) { return !hide[x.id]; }); S.clr.items = S.clr.items.filter(function (x) { return !hide[x.id]; });
     closeModal(); render();
     call('archive', {ids: ids, on: true}).then(function (r) {
-      toast('Archived · ' + r.changed + ' alarm' + (r.changed === 1 ? '' : 's'), false, {label: 'Undo', fn: function () { restore(ids); }});
+      toast('Archived · ' + r.changed + ' alarm' + (r.changed === 1 ? '' : 's') + (r.queued ? ' · applies for everyone within a minute' : ''), false, {label: 'Undo', fn: function () { restore(ids); }});
       return refresh(true);
     }).catch(function (e) { toast(e.message, true); refresh(true); });
   }
   function restore(ids) {
-    return call('archive', {ids: ids, on: false}).then(function (r) { toast('Restored · ' + r.changed + ' alarm' + (r.changed === 1 ? '' : 's')); return refresh(true); })
+    return call('archive', {ids: ids, on: false}).then(function (r) { toast('Restored · ' + r.changed + ' alarm' + (r.changed === 1 ? '' : 's') + (r.queued ? ' · shows within a minute' : '')); return refresh(true); })
       .then(function () { if (S.page === 'set') loadArchived(); }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function unexpire(ids) {
+    if (!confirm('Put ' + (ids.length === 1 ? 'this alarm' : ids.length + ' alarms') + ' back on the dashboard?\n\nIt closes again as Expired if no new email arrives within 10 days.')) return;
+    return call('unexpire', {ids: ids}).then(function (r) { toast('Restored · ' + r.changed + ' alarm' + (r.changed === 1 ? '' : 's') + (r.queued ? ' · shows within a minute' : '')); closeModal(); return refresh(true); })
+      .then(function () { if (S.page === 'set') loadExpired(); }).catch(function (e) { toast(e.message, true); });
   }
 
   function card(x) {
@@ -986,23 +997,25 @@ var BOOT = (function () {
     call('detail', {id: id}).then(function (x) {
       var f = function (k, v) { return '<div><small>' + esc(k) + '</small><b>' + esc(v || '—') + '</b></div>'; };
       var html = '<div class="grid2">' +
-        f('Office', x.office) + f('Status', x.status === 'cleared' ? 'Cleared' : x.category === 'Unknown' ? 'Needs review' : 'Active') +
+        f('Office', x.office) + f('Status', x.status === 'cleared' ? 'Cleared' : x.status === 'expired' ? 'Expired – no clearance' : x.status === 'restored' ? 'Expired – restored to dashboard' : x.category === 'Unknown' ? 'Needs review' : 'Active') +
         f('Category', x.category + (x.category === 'Down' ? ' · ' + x.technology : '')) + f('Scope', scopeText(x)) +
         f('Original alarm', x.rawAlarm) + f('Started (Cairo)', dt(x.occurredAt)) +
         f('Network entity', x.entity) + f('Cell identity', x.cell) +
         f('Alarm number', x.number) + f('CONSEC_NBR', x.consec) + f('NE name', x.ne) + f('Device', x.device) +
-        f('Email received', dt(x.receivedAt)) + f('Clearance received', dt(x.clearanceReceivedAt)) +
+        f('Email received', dt(x.receivedAt)) + (x.status === 'expired' || x.status === 'restored' ? f('Last email', dt(x.lastMailAt)) + f('Expired', dt(x.clearedAt)) : f('Clearance received', dt(x.clearanceReceivedAt))) +
         (x.reason ? '<div style="grid-column:1/-1"><small>Why it needs review</small><b>' + esc(x.reason) + '</b></div>' : '') +
         '</div><pre>' + esc(x.subject || '') + '</pre><pre>' + esc(x.body || 'Email body not stored.') + '</pre>' +
         '<p class="note">Clearance received is the email arrival time, not a confirmed recovery time. Start time is the original occurrence from the alarm.</p>';
       if (ME.role === 'admin' && ((x.category === 'Unknown' && x.reason === 'Unrecognized alarm type') || x.customRule) && x.rawAlarm) html += '<button class="btn-s dark" id="editCls" style="margin-top:10px">Edit classification</button>';
-      if (ME.role === 'admin' && x.id && x.status !== 'cleared') html += x.archived ?
+      if (ME.role === 'admin' && x.id && x.status === 'expired') html += '<button class="btn-s dark" id="unexp" style="margin:10px 0 0 4px">Restore to dashboard</button>';
+      else if (ME.role === 'admin' && x.id && x.status !== 'cleared' && x.status !== 'restored') html += x.archived ?
         '<button class="btn-s" id="unarc" style="margin:10px 0 0 8px">Restore to dashboard</button><p class="note">Archived by ' + esc(x.archived.by || 'admin') + ' · ' + esc(dt(x.archived.at)) + '</p>' :
         ' <span style="display:inline-block;margin:10px 0 0 4px">' + arcBtn([x.id], 'Archive ' + (x.site || 'this alarm') + ' · ' + bigLabel(x)) + '</span>';
       if (S.back) html = '<button class="btn-s" id="mdBack" style="margin-top:10px">← Back to site</button>' + html;
       $('mdBody').innerHTML = html;
       if ($('editCls')) $('editCls').onclick = function () { ruleForm(x); };
       if ($('unarc')) $('unarc').onclick = function () { closeModal(); restore([x.id]); };
+      if ($('unexp')) $('unexp').onclick = function () { unexpire([x.id]); };
     }).catch(function (e) { $('mdBody').innerHTML = '<p class="note">' + esc(e.message) + '</p>'; });
   }
   function ruleForm(x) {
@@ -1031,7 +1044,10 @@ var BOOT = (function () {
       if (!d.rows.length) { $('histBody').innerHTML = '<p class="note">No clearances recorded yet for this office.</p>'; return; }
       $('histBody').innerHTML = '<table><thead><tr><th>Site</th><th>Alarm</th><th class="hide-m">Started</th><th>Clearance received</th><th class="hide-m">Duration</th><th></th></tr></thead><tbody>' +
         d.rows.map(function (r) {
-          var a = Date.parse(r.occurredAt), b = Date.parse(r.clearanceReceivedAt || r.clearedAt);
+          var a = Date.parse(r.occurredAt), b = Date.parse(r.clearanceReceivedAt || r.clearedAt), exp = r.status === 'expired' || r.status === 'restored';
+          if (exp) return '<tr><td><b>' + esc(r.site) + '</b><small>' + esc(r.code) + '</small></td><td>' + esc(r.category === 'Down' ? r.technology : r.label || r.rawAlarm) +
+            '<small>' + esc(r.rawAlarm) + (r.cell ? ' · ' + esc(r.cell) : '') + '</small></td><td class="hide-m">' + esc(dt(r.occurredAt)) + '</td><td><span class="pill" style="background:#eceff3;color:#555">' +
+            (r.status === 'restored' ? 'Expired · restored' : 'Expired – no clearance') + '</span><small>' + esc(dt(r.clearedAt)) + '</small></td><td class="hide-m">—</td><td><button class="btn-s" data-id="' + esc(r.id) + '">Details</button></td></tr>';
           return '<tr><td><b>' + esc(r.site) + '</b><small>' + esc(r.code) + '</small></td><td>' + esc(r.category === 'Down' ? r.technology : r.label || r.rawAlarm) +
             '<small>' + esc(r.rawAlarm) + (r.cell ? ' · ' + esc(r.cell) : '') + '</small></td><td class="hide-m">' + esc(dt(r.occurredAt)) + '</td><td>' + esc(dt(r.clearanceReceivedAt || r.clearedAt)) +
             '</td><td class="hide-m">' + (a && b ? dur(b - a) : '—') + '</td><td><button class="btn-s" data-id="' + esc(r.id) + '">Details</button></td></tr>';
@@ -1046,7 +1062,7 @@ var BOOT = (function () {
     $('homeBox').hidden = !S.home; if (S.home) $('homeOpen').href = S.home;
     if (admin) $('homeUrl').value = S.homeUrl || '';
     if (!admin) return;
-    loadLinks(); loadArchived(); loadHealth();
+    loadLinks(); loadArchived(); loadExpired(); loadHealth();
   }
   function loadArchived() {
     $('arcList').innerHTML = '<p class="note">Loading…</p>';
@@ -1061,6 +1077,18 @@ var BOOT = (function () {
       if ($('restoreAll')) $('restoreAll').onclick = function () { if (confirm('Restore all ' + list.length + ' archived alarms to the dashboard?')) restore(list.map(function (x) { return x.id; })); };
     }).catch(function (e) { $('arcList').innerHTML = '<p class="note">' + esc(e.message) + '</p>'; });
   }
+  function loadExpired() {
+    $('expList').innerHTML = '<p class="note">Loading…</p>';
+    call('expired').then(function (list) {
+      $('expList').innerHTML = !list.length ? '<p class="note">No expired alarms.</p>' :
+        '<table><thead><tr><th>Site</th><th>Alarm</th><th class="hide-m">Office</th><th class="hide-m">Started</th><th>Last email</th><th></th></tr></thead><tbody>' +
+        list.map(function (x) {
+          return '<tr><td><b>' + esc(x.site) + '</b><small>' + esc(x.code) + '</small></td><td>' + esc(bigLabel(x)) + '<small>' + esc(x.rawAlarm || '') + '</small></td>' +
+            '<td class="hide-m">' + esc(x.office || '') + '</td><td class="hide-m">' + esc(dt(x.occurredAt)) + '</td><td>' + esc(dt(x.lastMailAt || x.receivedAt)) + '<small>expired ' + esc(dt(x.clearedAt)) + '</small></td>' +
+            '<td><button class="btn-s" data-unexp="' + esc(x.id) + '">Restore</button></td></tr>';
+        }).join('') + '</tbody></table>' + (list.length >= 300 ? '<p class="note">Showing the latest 300.</p>' : '');
+    }).catch(function (e) { $('expList').innerHTML = '<p class="note">' + esc(e.message) + '</p>'; });
+  }
   function loadLinks() {
     call('links').then(function (list) {
       $('lnList').innerHTML = list.map(function (u) {
@@ -1073,6 +1101,7 @@ var BOOT = (function () {
     $('health').innerHTML = '<p class="note">Loading…</p>';
     call('health').then(function (h) {
       var m = h.metric, k = function (a, b) { return '<div><small>' + esc(a) + '</small><b>' + esc(b) + '</b></div>'; };
+      var secs = function (ms) { return !ms ? '—' : ms < 120000 ? Math.round(ms / 1000) + ' s' : (ms / 60000).toFixed(1) + ' min'; };
       var avg = function (ms, n) { return n ? (ms / n / 1000).toFixed(1) + ' s' : '—'; };
       var tick = h.triggers.filter(function (t) { return t === 'tick'; }).length;
       $('health').innerHTML = '<div class="kpis">' +
@@ -1080,6 +1109,10 @@ var BOOT = (function () {
         k('Avg idle check', avg(m.idleMs, m.idle)) + k('Avg reading run', avg(m.workMs, m.work)) +
         k('Messages read (24 h)', m.msgs) + k('Longest run', (m.max / 1000).toFixed(1) + ' s') +
         k('Open incidents', h.live.active) + k('Archived (hidden)', h.live.archived || 0) + k('Unknown to review', h.live.unknown) +
+        k('Expired (no email 10 days)', (h.expired && h.expired.n || 0) + (h.expired && h.expired.at ? ' · last ' + dt(h.expired.at) : '')) + k('Admin actions waiting', h.pendingAdmin || 0) +
+        (h.sync.run ? k('Last reading run', h.sync.run.read + ' msgs in ' + (h.sync.run.ms / 1000).toFixed(1) + ' s · ' + h.sync.run.saves + ' screen updates') +
+          k('Mail → dashboard delay (last run)', h.sync.run.read ? 'max ' + secs(h.sync.run.lagMax) + ' · newest ' + secs(h.sync.run.lagLast) : '—') +
+          k('Longest delay (24 h)', secs(m.lagMax)) : '') +
         k('Main mailbox', h.primary || '—') + k('Backup mailbox', h.backup ? h.backup.email + (h.backup.active ? ' · ACTIVE since ' + hm(h.backup.since) : ' · standby (seen ' + hm(h.backup.seen) + ')') : 'Not set up') + k('Stored data', h.size ? h.size.kb + ' KB · ' + h.size.seen + ' ids' : '—') + k('Waiting in queue', h.queue + (h.page ? '+' : '')) + k('Collector trigger', tick === 1 ? 'Every minute ✓' : tick ? tick + ' triggers (run setup)' : 'Missing — run setup') +
         k('Last run', m.last ? dt(m.last.at) + ' · ' + m.last.kind : '—') + k('Monitoring since', dt(h.since)) + '</div>' +
         (m.t ? '<p class="note">Where the time goes (24 h): Gmail check ' + ((m.t.list || 0) / 60000).toFixed(1) + ' min · download ' + ((m.t.fetch || 0) / 60000).toFixed(1) +
@@ -1122,6 +1155,8 @@ var BOOT = (function () {
     $('histBody').onclick = function (e) { var b = e.target.closest('[data-id]'); if (b) detail(b.dataset.id); };
     $('histReload').onclick = loadHistory; $('hReload').onclick = loadHealth; $('arcReload').onclick = loadArchived;
     $('arcList').onclick = function (e) { var b = e.target.closest('[data-restore]'); if (b) restore([b.dataset.restore]); };
+    $('expList').onclick = function (e) { var b = e.target.closest('[data-unexp]'); if (b) unexpire([b.dataset.unexp]); };
+    $('expReload').onclick = loadExpired;
     $('mdClose').onclick = closeModal; $('modal').onclick = function (e) { if (e.target === $('modal')) closeModal(); };
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); menu(false); } });
     $('burger').onclick = function () { menu(true); }; $('backdrop').onclick = function () { menu(false); }; $('closeside').onclick = function () { menu(false); };
