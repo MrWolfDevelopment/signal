@@ -417,9 +417,18 @@ body{font-size:var(--fs-md);line-height:1.45;background:#f3f5f9}
 .mini div .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mini.nsn div{flex-wrap:nowrap}
 .hero.nsn .big span{white-space:normal;overflow-wrap:normal;line-height:1.2;font-size:.86em}
-.nsnt td{font-size:12.5px}.nsnt td:last-child{white-space:nowrap}.nsnt td small{overflow-wrap:anywhere}
-@media (max-width:760px){.nsnt th,.nsnt td{padding:8px 5px}.nsnt td{font-size:12px}}
-@media (max-width:760px){.nsnbar{gap:8px}.nsninfo{order:3;flex-basis:100%}.seg button{padding:7px 11px}#nsnLatest{margin-left:auto}}
+.cells{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 7px;font-size:var(--fs-sm)}
+.cells b{min-width:26px;color:var(--ink);font-weight:700}
+.cells .cid{background:#fff;border:1px solid var(--redline);border-radius:5px;padding:2px 7px;color:var(--ink);font-weight:600;white-space:nowrap}
+.cells i{font-style:normal;font-weight:400;color:var(--muted)}
+.mini.nsn div{align-items:flex-start}.mini.nsn .nm{white-space:normal;overflow-wrap:anywhere}
+.nalh{margin:18px 0 8px;font-size:var(--fs-md)}
+.nal{border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin:0 0 9px}
+.nal header{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;color:var(--ink);font-size:var(--fs-md);line-height:1.35}
+.nal header span{white-space:nowrap;font-weight:700}
+.nalg{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;font-size:12.5px;color:var(--ink)}
+.nalg small{display:block;color:var(--muted);font-size:11.5px}.nalg span{overflow-wrap:anywhere}
+@media (max-width:760px){.cells{font-size:11px;gap:4px}.cells .cid{padding:1px 5px}.nsnbar{gap:8px}.nsninfo{order:3;flex-basis:100%}.seg button{padding:7px 11px}#nsnLatest{margin-left:auto}}
 @media (max-width:760px){.arc span{display:none}.arc{padding:4px}.card .cfoot{padding-top:6px}}
 </style>
 </head>
@@ -922,6 +931,31 @@ var BOOT = (function () {
     return ({'NE3SWS AGENT NOT RESPONDING TO REQUESTS': 'NE3SWS AGENT NOT RESPONDING', 'WCDMA BASE STATION OUT OF USE': 'WCDMA BTS OUT OF USE',
       'FAILURE IN WCDMA WBTS O&M CONNECTION': 'WBTS O&M CONNECTION'}[a] || a).replace(/^BASE STATION /, 'BTS ');
   }
+  /** General Nokia alarms ("BASE STATION SERVICE PROBLEM") are shown by their real fault name ("No connection to unit"). */
+  function nsnTitle(y) { return y.s && /PROBLEM$|^BASE STATION (FAULTY|CONNECTIVITY LOST)$|^CELL FAULTY$/.test(y.a) ? y.s : y.a; }
+  function nsnUnit(y) {
+    var l = (y.p || '').split('/').pop();
+    return /^ant/.test(l) ? 'Antenna line' : /^RMOD/.test(l) ? 'Radio unit' : /^BBMOD/.test(l) ? 'Baseband module' : /^SMOD/.test(l) ? 'System module' : '';
+  }
+  // same CELL / CABINET meaning as the Down tab: these alarms take the whole technology down
+  var NSN_CAB = {'BTS O&M LINK FAILURE': 1, 'BTS FAULTY': 1, 'WCDMA BASE STATION OUT OF USE': 1, 'FAILURE IN WCDMA WBTS O&M CONNECTION': 1,
+    'NE3SWS AGENT NOT RESPONDING TO REQUESTS': 1, 'NE O&M CONNECTION FAILURE': 1, 'BASE STATION FAULTY': 1};
+  /** One line per technology: CABINET or CELL, then the cells named in the report. The same cell reported by several alarms is shown once. */
+  function nsnCells(s) {
+    var by = {}, at = function (t) { return by[t] = by[t] || {cab: false, c: {}}; };
+    s.x.forEach(function (y) {
+      if (NSN_CAB[y.a]) (y.g && y.g.length ? y.g : ['Site']).forEach(function (t) { at(t).cab = true; });
+      else if (y.a === 'BASE STATION CONNECTIVITY LOST') at('4G');
+      (y.c || []).forEach(function (c) { var o = at(c[0]); if (c[1] === 'all') o.cab = true; else if (!o.c[c[1]] || c[2]) o.c[c[1]] = c; });
+    });
+    return Object.keys(by).sort().map(function (t) {
+      var o = by[t], ids = Object.keys(o.c).sort(function (a, b) { return a - b; });
+      return '<div class="cells"><b>' + t + '</b>' + scopePill({category: 'Down', scope: o.cab ? 'full' : 'cell'}) + ids.map(function (n) {
+        var c = o.c[n], two = t === '2G' && c[3];
+        return '<span class="cid" title="' + esc((t === '2G' ? 'BTS-' : t === '3G' ? 'WCEL-' : 'Cell ') + n + (c[3] ? ' · sector ' + c[3].slice(1) : '') + (c[2] ? ' · cell ID ' + c[2] : '')) + '">' + esc(two ? c[3] : n) + (c[2] ? ' <i>' + esc(c[2]) + '</i>' : '') + '</span>';
+      }).join('') + '</div>';
+    }).join('');
+  }
   function nsnSites(k) { return S.nsn && S.nsn.office === S.office ? S.nsn.sites.filter(function (s) { return s.k === k; }) : []; }
   function nsnTech(s) { var o = {}; s.x.forEach(function (y) { (y.g || []).forEach(function (g) { o[g] = 1; }); }); return Object.keys(o).sort(); }
   function nsnNames(s) { var o = {}; s.x.forEach(function (y) { o[y.a] = 1; }); return Object.keys(o); }
@@ -948,20 +982,20 @@ var BOOT = (function () {
     if (S.nsnAt && !(S.nsn && S.nsn.office === S.office)) return '<div class="empty"><b>Loading…</b></div>';
     var q = $('q').value.trim().toLowerCase(), f = $('fTech').value, sort = $('fSort').value, down = S.nsnKind === 'D';
     var list = nsnSites(S.nsnKind).filter(function (s) {
-      if (q && (s.n + ' ' + s.c + ' ' + s.x.map(function (y) { return y.m; }).join(' ')).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (s.n + ' ' + s.c + ' ' + s.x.map(function (y) { return [y.m, y.s, y.u, y.sn].concat((y.c || []).map(function (c) { return c.slice(1).join(' '); })).join(' '); }).join(' ')).toLowerCase().indexOf(q) < 0) return false;
       return f === 'all' || (down ? nsnTech(s) : nsnNames(s)).indexOf(f) >= 0;
     }).sort(function (a, b) { return sort === 'site' ? a.n.localeCompare(b.n, 'en', {numeric: true}) : sort === 'old' ? nsnFirst(a) - nsnFirst(b) : nsnFirst(b) - nsnFirst(a); });
     if (!list.length) return '<div class="empty"><b>' + (!S.nsnAt ? 'Waiting for the next NSN update email' : 'No NSN ' + (down ? 'Down' : 'Enviro') + ' alarms' + (q || f !== 'all' ? ' match the filters' : ' in this update')) + '</b>' + esc(S.office.replace('/', ' / ')) + '</div>';
     return list.map(function (s) {
       var t = now(), first = nsnFirst(s), ms = t - first, cls = ms > 3 * 3600000 ? 'a3' : ms > 1.5 * 3600000 ? 'a1' : 'a0', by = {}, names = [];
-      s.x.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (y) { if (!by[y.a]) { by[y.a] = {n: 0, t: y.t}; names.push(y.a); } by[y.a].n++; });
+      s.x.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (y) { var a = nsnTitle(y) + (y.u && nsnTitle(y) !== y.a ? ' · ' + y.u : ''); if (!by[a]) { by[a] = {n: 0, t: y.t}; names.push(a); } by[a].n++; });
       var tech = nsnTech(s), big = down ? tech.join(' · ') || 'Site' : names.length > 1 ? names.length + ' alarms' : names[0];
       return '<article class="card"><h4>' + esc(s.n || s.c) + '</h4><div class="pills"><span class="pill p-code">' + esc(s.c) + '</span>' + (s.vip ? '<span class="pill p-VIP">VIP</span>' : '') +
         (s.nodal ? '<span class="pill p-code">' + esc(s.nodal) + '</span>' : '') + (s.type ? '<span class="pill p-code">' + esc(s.type) + '</span>' : '') + '</div>' +
         '<div class="hero' + (down ? '' : ' nsn') + '"><div class="big">' + iconFor(down ? {category: 'Down'} : {category: /POWER/.test(names[0]) ? 'Power' : 'Enviro', alarm: names[0]}) + '<span title="' + esc(big) + '">' + esc(big) + '</span></div>' +
         '<div class="dbox ' + cls + '"><small>' + (down ? 'DOWN FOR' : 'ACTIVE FOR') + '</small><strong>' + dur(ms) + '</strong></div></div>' +
         '<div class="agebar"><i class="' + cls + '" style="width:' + Math.max(3, Math.min(100, ms / 864000)).toFixed(1) + '%"></i></div>' +
-        '<div class="mini nsn">' + names.slice(0, 4).map(function (a) { return '<div><span class="nm" title="' + esc(a) + '">' + esc(nsnShort(a)) + '</span>' + (by[a].n > 1 ? '<span class="n">×' + by[a].n + '</span>' : '') + '<span class="md">' + dur(t - by[a].t) + '</span></div>'; }).join('') +
+        (down ? nsnCells(s) : '') + '<div class="mini nsn">' + names.slice(0, 4).map(function (a) { return '<div><span class="nm" title="' + esc(a) + '">' + esc(nsnShort(a)) + '</span>' + (by[a].n > 1 ? '<span class="n">×' + by[a].n + '</span>' : '') + '<span class="md">' + dur(t - by[a].t) + '</span></div>'; }).join('') +
         (names.length > 4 ? '<span class="more">+' + (names.length - 4) + ' more</span>' : '') + '</div>' +
         '<div class="facts"><div><small>First alarm</small><b title="' + esc(dt(first)) + '">' + esc(rel(first)) + '</b></div></div>' +
         '<div class="cfoot"><button class="vd" data-nsn="' + esc(s.k + s.c) + '">View ' + s.x.length + ' alarm' + (s.x.length === 1 ? '' : 's') + ' ' + I.arrow + '</button></div></article>';
@@ -972,8 +1006,16 @@ var BOOT = (function () {
     var f = function (k, v) { return v ? '<div><small>' + k + '</small><b>' + esc(v) + '</b></div>' : ''; };
     modal((s.n || s.c) + ' · ' + s.c, '<p class="note">' + esc(s.o) + ' · NSN update received ' + esc(rel(S.nsnAt)) + '</p><div class="grid2">' +
       f('Nodality', s.nodal) + f('Site type', s.type) + f('Power source', s.power) + f('Batteries', s.batt) + f('Host', s.host) + (s.vip ? f('Priority', 'VIP') : '') + '</div>' +
-      '<div style="overflow-x:auto;margin-top:12px"><table class="nsnt"><thead><tr><th>Alarm time</th><th>Alarm</th><th>Duration</th></tr></thead><tbody>' +
-      s.x.slice().sort(function (a, b) { return b.t - a.t; }).map(function (y) { return '<tr><td>' + esc(dt(y.t)) + '</td><td><b>' + esc(y.a) + '</b><small>' + esc(y.m) + (y.g ? ' · ' + esc(y.g.join(' · ')) : '') + '</small></td><td>' + dur(now() - y.t) + '</td></tr>'; }).join('') + '</tbody></table></div>');
+      (s.k === 'D' && s.x.length > 1 && nsnCells(s) ? '<h4 class="nalh">What is down</h4>' + nsnCells(s) : '') + '<h4 class="nalh">Alarms (' + s.x.length + ')</h4>' +
+      s.x.slice().sort(function (a, b) { return b.t - a.t; }).map(function (y) {
+        var g = function (k, v) { return v ? '<div><small>' + k + '</small><span>' + v + '</span></div>' : ''; }, t = nsnTitle(y);
+        return '<section class="nal"><header><b>' + esc(t) + '</b><span>' + dur(now() - y.t) + '</span></header>' +
+          nsnCells({x: [y]}) + '<div class="nalg">' +
+          g('Nokia alarm', t !== y.a ? esc(y.a) : '') + g('Fault', y.s && t !== y.s ? esc(y.s) : '') +
+          g('Unit', y.u ? '<b>' + esc(y.u) + '</b>' + (nsnUnit(y) ? ' · ' + nsnUnit(y) : '') : '') + g('Location', y.p ? esc(y.p.replace(/_R-/g, ' ').replace(/_/g, ' ').split('/').join(' › ')) : '') +
+          g('Serial no.', esc(y.sn || '')) + g('More info', esc(y.i || '')) + g('Fault ID', esc(y.f || '')) +
+          g('Started', esc(dt(y.t))) + g('Object', esc(y.m)) + '</div></section>';
+      }).join(''));
   }
   /** Loads the update only when the office or the update itself changed. */
   function nsnLoad() {
