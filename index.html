@@ -405,6 +405,14 @@ body{font-size:var(--fs-md);line-height:1.45;background:#f3f5f9}
 .arc svg{width:15px;height:15px}
 .arc:hover{color:var(--ink);background:#00000008;border-color:#00000014}
 .toast button{margin-left:12px;border:0;background:none;color:#ffb27a;font-weight:700;padding:0}
+/* ---------- Unknown sites ---------- */
+.nav .nb{margin-left:auto;background:var(--orange);color:#fff;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}
+.usr{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:13px 14px;margin:0 0 9px}
+.usr .ui{flex:1;min-width:230px}.usr h4{margin:0 0 6px;color:var(--ink);font-size:15px}.usr .pills{margin:0 0 6px}
+.usr p{margin:2px 0 0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}.usr p b{color:var(--ink)}
+.usr .ua{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.us-s{background:#dbe6ff;color:#2f5fd0}.us-d{background:#f9cccc;color:#a61c1c}.us-e{background:#fff0c9;color:#7d5300}
+.uh{margin-top:14px}.uh summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:10px}
 /* ---------- NSN Update (hourly Nokia report) ---------- */
 .nsnbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:0 0 14px}
 .seg{display:inline-flex;border:1px solid #d5dbe5;border-radius:7px;overflow:hidden}
@@ -451,6 +459,7 @@ body{font-size:var(--fs-md);line-height:1.45;background:#f3f5f9}
       <button data-page="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4v4h4"/><path d="M12 7.5V12l3 2"/></svg>Clearance History</button>
       <button data-page="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Settings</button>
       <button data-page="inbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>Alarm Inbox</button>
+      <button data-page="unk" id="navUnk" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s7-6.2 7-11.8A7 7 0 0 0 5 9.7c0 5.6 7 11.8 7 11.8Z"/><path d="M10.1 8.3a2 2 0 1 1 2.700 2c-.5.2-.8.6-.8 1.1"/><path d="M12 13.9v.01"/></svg>New Sites<b class="nb" id="cUnk" hidden></b></button>
     </nav>
     <div class="sep"></div>
     <button class="group" data-group="DN">DN / Delta North <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
@@ -538,6 +547,21 @@ body{font-size:var(--fs-md);line-height:1.45;background:#f3f5f9}
         </div>
       </section>
 
+      <!-- NEW SITES (admin) -->
+      <section id="p-unk" hidden>
+        <div class="box" style="margin-top:0">
+          <div class="page-h"><h2>Add new site</h2></div>
+          <p class="note">Registers a site under its office, for email alarms and the NSN update. Its open alarms move to the office too.</p>
+          <form class="form" id="siteForm" autocomplete="off"><input id="stName" placeholder="Site name (e.g. KS-HK-HIMA)" aria-label="Site name" maxlength="60"><input id="stCode" placeholder="Site code (e.g. 0B80DE)" aria-label="Site code" maxlength="40" autocapitalize="characters"><select class="sel" id="stOffice" aria-label="Office"></select><button class="btn-s dark" id="stAdd">Add site</button></form>
+        </div>
+        <div class="box">
+          <div class="page-h"><h2>Sites with no office</h2><button class="btn-s" id="unkReload">Refresh</button></div>
+          <p class="note">Sites that sent alarms but are not registered under any office. Choose the office and press Add, or “Not ours” to hide the site.</p>
+          <div class="seg" role="group" aria-label="Where the site appeared" style="margin:14px 0"><button data-uk="nokia">NSN Update (<span id="unkN">0</span>)</button><button data-uk="mail">Inbox (<span id="unkM">0</span>)</button></div>
+          <div id="unkList"></div>
+        </div>
+      </section>
+
       <!-- SETTINGS -->
       <section id="p-set" hidden>
         <div class="box" style="margin-top:0" id="setViewer"><h2 style="margin:0;font-size:18px;color:var(--ink)">Settings</h2><p class="note">Settings are managed by the admin.</p></div>
@@ -621,7 +645,7 @@ var BOOT = (function () {
   var KEY = BOOT.key, ME = {name: BOOT.name, role: BOOT.role};
   var S = {v: null, items: [], sync: {}, skew: 0, office: store.get('office', 'DN/Damanhour'), tab: store.get('tab', 'Down'),
     page: 'dash', firstGreen: {}, busy: false, known: null, newUntil: {}, clr: {batch: 0, items: []}, clrNewUntil: 0,
-    nsnAt: 0, nsn: null, nsnKey: '', nsnKind: store.get('nsnKind', 'D'), nsnNewUntil: 0};
+    nsnAt: 0, nsnR: 0, nsn: null, nsnKey: '', nsnKind: store.get('nsnKind', 'D'), unk: null, unkKind: store.get('unkKind', 'nokia'), nsnNewUntil: 0};
 
   function now() { return Date.now() + S.skew; }
   // Outside Google (Signal home page) the server is called on its /exec address WITHOUT cookies,
@@ -1020,11 +1044,11 @@ var BOOT = (function () {
   /** Loads the update only when the office or the update itself changed. */
   function nsnLoad() {
     if (!S.nsnAt || S.office.indexOf('DN/') !== 0) return Promise.resolve();
-    var key = S.nsnAt + '|' + S.office; if (S.nsnKey === key) return Promise.resolve();
+    var key = S.nsnAt + '|' + S.nsnR + '|' + S.office; if (S.nsnKey === key) return Promise.resolve();
     S.nsnKey = key;
     return call('nsn', {office: S.office}).then(function (d) {
       if (S.nsnKey !== key) return;
-      S.nsn = d; if (d.at) S.nsnAt = d.at; S.nsnKey = S.nsnAt + '|' + S.office;
+      S.nsn = d; if (d.at) S.nsnAt = d.at; S.nsnKey = S.nsnAt + '|' + S.nsnR + '|' + S.office;
       if (S.page === 'dash') { if (S.tab === 'Nsn') techOptions(); render(); }
     }).catch(function () { if (S.nsnKey === key) S.nsnKey = ''; });
   }
@@ -1075,10 +1099,11 @@ var BOOT = (function () {
   function setPage(p) {
     if (p === 'inbox') { setPage('dash'); setOffice(INBOX); navOn('inbox'); return; }
     S.page = p; navOn(p);
-    $('p-dash').hidden = p !== 'dash'; $('p-hist').hidden = p !== 'hist'; $('p-set').hidden = p !== 'set';
-    $('title').textContent = p === 'hist' ? 'Clearance history' : p === 'set' ? 'Settings' : 'Site alarm monitoring';
+    $('p-dash').hidden = p !== 'dash'; $('p-hist').hidden = p !== 'hist'; $('p-set').hidden = p !== 'set'; $('p-unk').hidden = p !== 'unk';
+    $('title').textContent = p === 'hist' ? 'Clearance history' : p === 'set' ? 'Settings' : p === 'unk' ? 'New sites' : 'Site alarm monitoring';
     if (p === 'hist') loadHistory();
     if (p === 'set') loadSettings();
+    if (p === 'unk') loadUnknown();
     if (p === 'dash') render();
     menu(false); window.scrollTo(0, 0);
   }
@@ -1090,6 +1115,8 @@ var BOOT = (function () {
     if (d.now) S.skew = d.now - Date.now();
     if (d.sync) S.sync = d.sync;
     if (d.nsn && d.nsn > S.nsnAt) { if (S.nsnAt) S.nsnNewUntil = now() + 60000; S.nsnAt = d.nsn; }
+    if (d.nsnR) S.nsnR = d.nsnR;
+    if (d.unk !== undefined) unkCount(d.unk);
     if (d.home !== undefined) { S.home = d.home; S.homeUrl = d.homeUrl; }
     if (d.items && d.office !== undefined && d.office !== S.office) d.items = null; // answer for an office we already left
     if (d.items) {
@@ -1210,6 +1237,79 @@ var BOOT = (function () {
     if (!admin) return;
     loadLinks(); loadArchived(); loadExpired(); loadHealth();
   }
+  function officeSelect(cur) {
+    return '<option value="">Choose office</option>' + Object.keys(OFFICES).map(function (r) {
+      return '<optgroup label="' + (r === 'DN' ? 'Delta North' : 'Delta South') + '">' + OFFICES[r].map(function (o) { return '<option value="' + r + '/' + o + '"' + (cur === r + '/' + o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</optgroup>';
+    }).join('');
+  }
+  /* ---------- new sites (admin) ---------- */
+  function unkCount(n) { $('cUnk').textContent = n > 99 ? '99+' : n; $('cUnk').hidden = !n; }
+  function loadUnknown() {
+    $('unkList').innerHTML = '<p class="note">Loading…</p>';
+    call('unknownSites').then(unkShow).catch(function (e) { $('unkList').innerHTML = '<p class="note">' + esc(e.message) + '</p>'; });
+  }
+  function unkShow(d) {
+    if (d) S.unk = d; d = S.unk; if (!d) return;
+    var kind = S.unkKind, of = function (l, k) { return l.filter(function (x) { return x[k]; }); }, list = of(d.list, kind), hidden = of(d.hidden, kind);
+    unkCount(d.list.length); $('unkN').textContent = of(d.list, 'nokia').length; $('unkM').textContent = of(d.list, 'mail').length;
+    document.querySelectorAll('[data-uk]').forEach(function (b) { b.classList.toggle('on', b.dataset.uk === kind); });
+    var row = function (x, hid) {
+      return '<div class="usr"><div class="ui"><h4>' + esc(x.name || x.code) + '</h4><div class="pills"><span class="pill p-code">' + esc(x.code) + '</span>' +
+        '<span class="pill us-s">' + (kind === 'nokia' ? 'NSN Update' : 'Inbox') + '</span>' + (x.nokia && x.mail ? '<span class="pill us-s">' + (kind === 'nokia' ? 'Inbox' : 'NSN Update') + '</span>' : '') +
+        (x.down ? '<span class="pill us-d">DOWN</span>' : '') + (x.env ? '<span class="pill us-e">POWER / ENVIRO</span>' : '') + '</div>' +
+        '<p>' + esc((x.alarms || []).map(nsnShort).join(' · ')) + '</p><p>Since <b>' + esc(rel(x.since)) + '</b>' + (x.now ? '' : ' · last seen <b>' + esc(rel(x.last)) + '</b>') + '</p></div>' +
+        (hid ? '<div class="ua"><button class="btn-s" data-uskip="' + esc(x.code) + '" data-on="0">Restore</button></div>' :
+          '<div class="ua"><select class="sel" data-uoff="' + esc(x.code) + '" aria-label="Office of ' + esc(x.code) + '">' + officeSelect(x.office || '') + '</select>' +
+          '<button class="btn-s dark" data-uadd="' + esc(x.code) + '" data-name="' + esc(x.name || x.code) + '">Add</button><button class="btn-s" data-uskip="' + esc(x.code) + '">Not ours</button></div>') + '</div>';
+    };
+    $('unkList').innerHTML = (list.length ? list.map(function (x) { return row(x); }).join('') : '<div class="empty"><b>No new sites</b>Every site in ' + (kind === 'nokia' ? 'the NSN update' : 'the alarm emails') + ' has an office.</div>') +
+      (hidden.length ? '<details class="uh"><summary>Hidden as “Not ours” (' + hidden.length + ')</summary>' + hidden.map(function (x) { return row(x, true); }).join('') + '</details>' : '');
+  }
+  function unkAdd(b, sure) {
+    var o = b.parentNode.querySelector('select'), office = o.value, code = b.dataset.uadd, name = b.dataset.name;
+    if (!office) { toast('Choose the office first.', true); o.focus(); return; }
+    b.disabled = true; b.textContent = 'Saving…';
+    var end = function () { b.disabled = false; b.textContent = 'Add'; };
+    call('addSite', {code: code, name: name, office: office, confirm: sure}).then(function (r) {
+      if (r.exists) {
+        end();
+        if (confirm(code + ' is already in the directory as ' + (r.old.name || 'no name') + ' · ' + (r.old.office ? r.old.office.split('/')[1] : 'no office') + '.\nSave it as ' + name + ' · ' + office.split('/')[1] + '?')) unkAdd(b, true);
+        return;
+      }
+      toast('Site added: ' + name + ' · ' + code + ' · ' + office.split('/')[1]);
+      unkGone(code); refresh(true);
+    }).catch(function (e) { end(); toast(e.message, true); });
+  }
+  function unkGone(code) { if (S.unk) { S.unk.list = S.unk.list.filter(function (x) { return x.code !== code; }); unkShow(); } }
+  function unkSkip(code, on) {
+    var b = document.querySelector('#unkList [data-uskip="' + code + '"]'); if (b) b.disabled = true;
+    call('skipSite', {code: code, on: on}).then(function (d) {
+      var pick = {}; (S.unk ? S.unk.list : []).forEach(function (x) { pick[x.code] = x.office; }); // keep offices already chosen
+      d.list.forEach(function (x) { x.office = pick[x.code] || x.office; });
+      unkShow(d);
+      if (on) toast(code + ' hidden from this list.', false, {label: 'Undo', fn: function () { unkSkip(code, false); }});
+    }).catch(function (e) { if (b) b.disabled = false; toast(e.message, true); });
+  }
+  function addSite(sure) {
+    var p = {name: $('stName').value.trim(), code: $('stCode').value.trim().toUpperCase(), office: $('stOffice').value, confirm: sure}, b = $('stAdd');
+    if (!p.name) { toast('Enter the site name.', true); $('stName').focus(); return; }
+    if (!/(^|[^A-Z0-9])[A-Z0-9]{4}(DE|UP|SI|AL)$/.test(p.code)) { toast('Enter a valid site code, e.g. 0776DE.', true); $('stCode').focus(); return; }
+    if (!p.office) { toast('Choose the office.', true); $('stOffice').focus(); return; }
+    if (b.disabled) return;
+    b.disabled = true; b.textContent = 'Saving…';
+    var end = function () { b.disabled = false; b.textContent = 'Add site'; };
+    call('addSite', p).then(function (r) {
+      end();
+      if (r.same) { toast(r.code + ' is already registered under ' + r.old.office.split('/')[1] + '.'); return; }
+      if (r.exists) {
+        if (confirm(r.code + ' is already registered as ' + (r.old.name || 'no name') + ' · ' + (r.old.office ? r.old.office.split('/')[1] : 'no office') + '.\nChange it to ' + p.name + ' · ' + p.office.split('/')[1] + '?')) addSite(true);
+        return;
+      }
+      $('stName').value = ''; $('stCode').value = ''; unkGone(r.code);
+      toast((r.updated ? 'Site updated: ' : 'Site added: ') + r.name + ' · ' + r.code + ' · ' + r.office.split('/')[1]);
+      refresh(true);
+    }).catch(function (e) { end(); toast(e.message, true); });
+  }
   function loadArchived() {
     $('arcList').innerHTML = '<p class="note">Loading…</p>';
     call('archived').then(function (list) {
@@ -1329,6 +1429,15 @@ var BOOT = (function () {
         loadLinks();
       }).catch(function (e) { toast(e.message, true); });
     };
+    $('stOffice').innerHTML = officeSelect('');
+    $('unkReload').onclick = loadUnknown;
+    document.querySelectorAll('[data-uk]').forEach(function (b) { b.onclick = function () { S.unkKind = b.dataset.uk; store.set('unkKind', S.unkKind); unkShow(); }; });
+    $('unkList').onchange = function (e) { var c = e.target.dataset.uoff; if (c) S.unk.list.forEach(function (x) { if (x.code === c) x.office = e.target.value; }); };
+    $('unkList').onclick = function (e) {
+      var a = e.target.closest('[data-uadd]'), k = e.target.closest('[data-uskip]');
+      if (a) unkAdd(a, false); else if (k) unkSkip(k.dataset.uskip, k.dataset.on !== '0');
+    };
+    $('siteForm').onsubmit = function (e) { e.preventDefault(); addSite(false); };
     $('homeCopy').onclick = function () {
       (navigator.clipboard ? navigator.clipboard.writeText(S.home) : Promise.reject()).then(function () { toast('Home-screen link copied'); }).catch(function () { prompt('Copy this link:', S.home); });
     };
@@ -1359,7 +1468,7 @@ var BOOT = (function () {
     }
     $('locked').hidden = true; $('app').hidden = false;
     $('who').textContent = (ME.name || 'Shared workspace') + ' • ' + (ME.role === 'admin' ? 'admin' : 'viewer');
-    $('readnow').hidden = ME.role !== 'admin';
+    $('readnow').hidden = ME.role !== 'admin'; $('navUnk').hidden = ME.role !== 'admin';
     officeOptions(); wire();
     setOffice(S.office); setPage('dash');
     refresh(true);
